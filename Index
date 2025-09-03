@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anonymous Messages</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .message-card {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        .modal {
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-black via-gray-900 to-blue-900 min-h-screen">
+    <!-- Login/Register Modal -->
+    <div id="authModal" class="hidden fixed inset-0 bg-black bg-opacity-50 modal z-50 flex items-center justify-center p-4">
+        <div class="bg-gray-900 rounded-xl p-6 w-full max-w-md border border-gray-700">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modalTitle" class="text-xl font-semibold text-white">Create Account</h3>
+                <button id="closeModal" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            
+            <form id="authForm" class="space-y-4">
+                <div>
+                    <label class="block text-gray-300 text-sm mb-2">Username</label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="Choose a username"
+                        required
+                    >
+                    <div id="usernameError" class="text-red-400 text-sm mt-1 hidden">Username already taken. Choose another name.</div>
+                </div>
+                
+                <div>
+                    <label class="block text-gray-300 text-sm mb-2">Password</label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="Enter password"
+                        required
+                    >
+                </div>
+                
+                <button 
+                    type="submit" 
+                    id="authSubmit"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors"
+                >
+                    Create Account
+                </button>
+            </form>
+            
+            <div class="mt-4 text-center">
+                <button id="switchMode" class="text-blue-400 hover:text-blue-300 text-sm">
+                    Already have an account? Login
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-2 sm:px-4 lg:px-6 py-4 sm:py-6 lg:py-8 max-w-4xl">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <div class="text-center flex-1">
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
+                    🎭 Anonymous Messages
+                </h1>
+                <p class="text-base sm:text-lg lg:text-xl text-gray-300 max-w-2xl mx-auto px-4">
+                    Share your thoughts freely. No names, no judgment, just honest conversations.
+                </p>
+            </div>
+            
+            <!-- Auth Buttons -->
+            <div id="authButtons" class="flex flex-col space-y-2">
+                <button id="loginBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition-colors">
+                    Login
+                </button>
+                <button id="registerBtn" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm transition-colors">
+                    Create Account
+                </button>
+            </div>
+            
+            <!-- User Info (hidden by default) -->
+            <div id="userInfo" class="hidden flex flex-col items-end space-y-2">
+                <div class="text-white text-sm flex items-center space-x-2">
+                    <span>Welcome, <span id="currentUser" class="font-semibold text-blue-400"></span></span>
+                    <button id="copyLinkBtn" class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs transition-colors">
+                        📋 Copy My Link
+                    </button>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="personalBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs transition-colors">
+                        Personal (<span id="personalCount">0</span>)
+                    </button>
+                    <button id="publicBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1 rounded text-xs transition-colors">
+                        Public
+                    </button>
+                    <button id="logoutBtn" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs transition-colors">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Post New Message -->
+        <div class="bg-gray-900 backdrop-blur-lg rounded-xl sm:rounded-2xl p-4 sm:p-6 lg:p-8 mb-6 sm:mb-8 border border-gray-700">
+            <h2 class="text-xl sm:text-2xl font-semibold text-white mb-4 sm:mb-6 flex items-center">
+                ✍️ Share Your Message
+            </h2>
+            <div class="space-y-4">
+                <textarea 
+                    id="messageInput" 
+                    placeholder="What's on your mind? Share anonymously... (Use @username to mention someone)"
+                    class="w-full h-24 sm:h-32 p-3 sm:p-4 bg-gray-800 border border-gray-600 rounded-lg sm:rounded-xl text-sm sm:text-base text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                    maxlength="500"
+                ></textarea>
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
+                    <span id="charCount" class="text-gray-400 text-xs sm:text-sm">0/500 characters</span>
+                    <button 
+                        id="postBtn"
+                        class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 sm:px-8 rounded-lg sm:rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg text-sm sm:text-base"
+                    >
+                        Post Message 🚀
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages Feed -->
+        <div class="space-y-6">
+            <h2 id="feedTitle" class="text-2xl sm:text-3xl font-semibold text-white mb-4 sm:mb-6 flex items-center">
+                💬 Recent Messages
+                <span id="messageCount" class="ml-2 sm:ml-3 bg-blue-600 text-white text-xs sm:text-sm px-2 sm:px-3 py-1 rounded-full">3</span>
+            </h2>
+            
+            <div id="messagesContainer" class="space-y-4">
+                <!-- Sample messages -->
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">
+                                A
+                            </div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">2 minutes ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">
+                        Sometimes the best conversations happen when we don't know who we're talking to. There's something liberating about sharing thoughts without the weight of identity.
+                    </p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">12</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            💭 Reply
+                        </button>
+                    </div>
+                </div>
+
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">
+                                B
+                            </div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">15 minutes ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">
+                        Just wanted to say that everyone reading this is doing better than they think. Keep going! 🌟
+                    </p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">28</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            💭 Reply
+                        </button>
+                    </div>
+                </div>
+
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-700 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">
+                                C
+                            </div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">1 hour ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">
+                        Does anyone else find it easier to be honest when no one knows who you are? It's like taking off a mask you didn't even know you were wearing.
+                    </p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">45</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            💭 Reply
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State (hidden by default) -->
+        <div id="emptyState" class="hidden text-center py-8 sm:py-16">
+            <div class="text-4xl sm:text-6xl mb-4">💭</div>
+            <h3 class="text-xl sm:text-2xl font-semibold text-white mb-2">No messages yet</h3>
+            <p class="text-gray-300 px-4">Be the first to share an anonymous message!</p>
+        </div>
+    </div>
+
+    <script>
+        // User management
+        let currentUser = null;
+        let users = JSON.parse(localStorage.getItem('anonymousUsers') || '{}');
+        let messages = JSON.parse(localStorage.getItem('anonymousMessages') || '[]');
+        let currentView = 'public'; // 'public' or 'personal'
+
+        // Generate random avatar colors (blue theme only)
+        const avatarColors = [
+            'bg-blue-500',
+            'bg-blue-600',
+            'bg-blue-700',
+            'bg-blue-800',
+            'bg-indigo-600',
+            'bg-slate-600'
+        ];
+
+        // DOM elements
+        const authModal = document.getElementById('authModal');
+        const authButtons = document.getElementById('authButtons');
+        const userInfo = document.getElementById('userInfo');
+        const loginBtn = document.getElementById('loginBtn');
+        const registerBtn = document.getElementById('registerBtn');
+        const closeModal = document.getElementById('closeModal');
+        const authForm = document.getElementById('authForm');
+        const modalTitle = document.getElementById('modalTitle');
+        const authSubmit = document.getElementById('authSubmit');
+        const switchMode = document.getElementById('switchMode');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const usernameError = document.getElementById('usernameError');
+        const currentUserSpan = document.getElementById('currentUser');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const personalBtn = document.getElementById('personalBtn');
+        const publicBtn = document.getElementById('publicBtn');
+        const personalCount = document.getElementById('personalCount');
+        const feedTitle = document.getElementById('feedTitle');
+        const messageInput = document.getElementById('messageInput');
+        const charCount = document.getElementById('charCount');
+        const postBtn = document.getElementById('postBtn');
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageCountSpan = document.getElementById('messageCount');
+        const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+        let isLoginMode = false;
+
+        // Check URL for user parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetUser = urlParams.get('user');
+        
+        // Check if user is logged in
+        const savedUser = localStorage.getItem('currentUser');
+        if (savedUser) {
+            currentUser = savedUser;
+            showUserInterface();
+        }
+        
+        // If there's a target user in URL, show special message form
+        if (targetUser && users[targetUser.toLowerCase()]) {
+            showMessageForUser(targetUser.toLowerCase());
+        }
+
+        // Modal functions
+        function showModal(loginMode = false) {
+            isLoginMode = loginMode;
+            modalTitle.textContent = loginMode ? 'Login' : 'Create Account';
+            authSubmit.textContent = loginMode ? 'Login' : 'Create Account';
+            switchMode.textContent = loginMode ? "Don't have an account? Create one" : "Already have an account? Login";
+            usernameError.classList.add('hidden');
+            authModal.classList.remove('hidden');
+            usernameInput.focus();
+        }
+
+        function hideModal() {
+            authModal.classList.add('hidden');
+            authForm.reset();
+            usernameError.classList.add('hidden');
+        }
+
+        function showUserInterface() {
+            authButtons.classList.add('hidden');
+            userInfo.classList.remove('hidden');
+            currentUserSpan.textContent = currentUser;
+            updatePersonalCount();
+        }
+
+        function hideUserInterface() {
+            authButtons.classList.remove('hidden');
+            userInfo.classList.add('hidden');
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+        }
+
+        function updatePersonalCount() {
+            if (!currentUser) return;
+            const personalMessages = messages.filter(msg => 
+                msg.mentions && msg.mentions.includes(currentUser.toLowerCase())
+            );
+            personalCount.textContent = personalMessages.length;
+        }
+
+        function showMessageForUser(username) {
+            // Update the message input placeholder
+            messageInput.placeholder = `Write an anonymous message about ${username}... (They will see this in their personal messages)`;
+            messageInput.value = `@${username} `;
+            messageInput.focus();
+            
+            // Scroll to message input
+            messageInput.scrollIntoView({ behavior: 'smooth' });
+            
+            // Show notification
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-4 right-4 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+            notification.innerHTML = `📝 Write something about <strong>${username}</strong>`;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+
+        // Event listeners
+        loginBtn.addEventListener('click', () => showModal(true));
+        registerBtn.addEventListener('click', () => showModal(false));
+        closeModal.addEventListener('click', hideModal);
+        switchMode.addEventListener('click', () => {
+            showModal(!isLoginMode);
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            hideUserInterface();
+            currentView = 'public';
+            updateFeedView();
+        });
+
+        personalBtn.addEventListener('click', () => {
+            currentView = 'personal';
+            updateFeedView();
+        });
+
+        publicBtn.addEventListener('click', () => {
+            currentView = 'public';
+            updateFeedView();
+        });
+
+        copyLinkBtn.addEventListener('click', () => {
+            const userLink = `${window.location.origin}${window.location.pathname}?user=${currentUser}`;
+            navigator.clipboard.writeText(userLink).then(() => {
+                copyLinkBtn.textContent = '✅ Copied!';
+                copyLinkBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                copyLinkBtn.classList.add('bg-green-500');
+                setTimeout(() => {
+                    copyLinkBtn.textContent = '📋 Copy My Link';
+                    copyLinkBtn.classList.remove('bg-green-500');
+                    copyLinkBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                }, 2000);
+            }).catch(() => {
+                alert(`Your link: ${userLink}`);
+            });
+        });
+
+        // Auth form submission
+        authForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = usernameInput.value.trim().toLowerCase();
+            const password = passwordInput.value;
+
+            if (isLoginMode) {
+                // Login
+                if (users[username] && users[username].password === password) {
+                    currentUser = username;
+                    localStorage.setItem('currentUser', currentUser);
+                    showUserInterface();
+                    hideModal();
+                } else {
+                    alert('Invalid username or password');
+                }
+            } else {
+                // Register
+                if (users[username]) {
+                    usernameError.classList.remove('hidden');
+                    return;
+                }
+                
+                users[username] = { password: password, created: new Date().toISOString() };
+                localStorage.setItem('anonymousUsers', JSON.stringify(users));
+                
+                currentUser = username;
+                localStorage.setItem('currentUser', currentUser);
+                showUserInterface();
+                hideModal();
+            }
+        });
+
+        // Username input validation
+        usernameInput.addEventListener('input', () => {
+            usernameError.classList.add('hidden');
+        });
+
+        // Close modal on outside click
+        authModal.addEventListener('click', (e) => {
+            if (e.target === authModal) {
+                hideModal();
+            }
+        });
+
+        function updateFeedView() {
+            if (currentView === 'personal' && currentUser) {
+                feedTitle.innerHTML = `📬 Messages About You <span id="messageCount" class="ml-2 sm:ml-3 bg-blue-600 text-white text-xs sm:text-sm px-2 sm:px-3 py-1 rounded-full">${personalCount.textContent}</span>`;
+                personalBtn.classList.remove('bg-gray-600', 'hover:bg-gray-700');
+                personalBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                publicBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                publicBtn.classList.add('bg-gray-600', 'hover:bg-gray-700');
+                displayPersonalMessages();
+            } else {
+                feedTitle.innerHTML = `💬 Recent Messages <span id="messageCount" class="ml-2 sm:ml-3 bg-blue-600 text-white text-xs sm:text-sm px-2 sm:px-3 py-1 rounded-full">${messages.length + 3}</span>`;
+                publicBtn.classList.remove('bg-gray-600', 'hover:bg-gray-700');
+                publicBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                personalBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                personalBtn.classList.add('bg-gray-600', 'hover:bg-gray-700');
+                displayPublicMessages();
+            }
+        }
+
+        function displayPersonalMessages() {
+            if (!currentUser) return;
+            
+            const personalMessages = messages.filter(msg => 
+                msg.mentions && msg.mentions.includes(currentUser.toLowerCase())
+            );
+            
+            messagesContainer.innerHTML = '';
+            
+            if (personalMessages.length === 0) {
+                messagesContainer.innerHTML = `
+                    <div class="text-center py-8 sm:py-16">
+                        <div class="text-4xl sm:text-6xl mb-4">📭</div>
+                        <h3 class="text-xl sm:text-2xl font-semibold text-white mb-2">No personal messages yet</h3>
+                        <p class="text-gray-300 px-4">When someone mentions @${currentUser} in a message, it will appear here!</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            personalMessages.reverse().forEach(msg => {
+                displayMessage(msg);
+            });
+        }
+
+        function displayPublicMessages() {
+            messagesContainer.innerHTML = `
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">A</div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">2 minutes ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">Sometimes the best conversations happen when we don't know who we're talking to. There's something liberating about sharing thoughts without the weight of identity.</p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">12</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">💭 Reply</button>
+                    </div>
+                </div>
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">B</div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">15 minutes ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">Just wanted to say that everyone reading this is doing better than they think. Keep going! 🌟</p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">28</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">💭 Reply</button>
+                    </div>
+                </div>
+                <div class="message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 sm:w-8 sm:h-8 bg-blue-700 rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">C</div>
+                            <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                        </div>
+                        <span class="text-gray-500 text-xs">1 hour ago</span>
+                    </div>
+                    <p class="text-white text-base sm:text-lg leading-relaxed">Does anyone else find it easier to be honest when no one knows who you are? It's like taking off a mask you didn't even know you were wearing.</p>
+                    <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                        <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                            <span class="text-base sm:text-lg">❤️</span>
+                            <span class="like-count">45</span>
+                        </button>
+                        <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">💭 Reply</button>
+                    </div>
+                </div>
+            `;
+            
+            // Add stored messages
+            messages.slice().reverse().forEach(msg => {
+                displayMessage(msg, true);
+            });
+            
+            // Re-add event listeners
+            addEventListenersToMessages();
+        }
+
+        function displayMessage(msg, prepend = false) {
+            const messageElement = document.createElement('div');
+            messageElement.className = 'message-card bg-gray-900 backdrop-blur-lg rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-700 hover:bg-gray-800 transition-all duration-300';
+            
+            // Highlight mentions
+            let messageText = msg.text;
+            if (msg.mentions) {
+                msg.mentions.forEach(mention => {
+                    const regex = new RegExp(`@${mention}`, 'gi');
+                    messageText = messageText.replace(regex, `<span class="text-blue-400 font-semibold">@${mention}</span>`);
+                });
+            }
+            
+            messageElement.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 ${msg.avatarColor} rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm">
+                            ${msg.avatarLetter}
+                        </div>
+                        <span class="text-gray-400 text-xs sm:text-sm">Anonymous User</span>
+                    </div>
+                    <span class="text-gray-500 text-xs">${msg.timeAgo}</span>
+                </div>
+                <p class="text-white text-base sm:text-lg leading-relaxed">
+                    ${messageText}
+                </p>
+                <div class="flex items-center space-x-3 sm:space-x-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-700">
+                    <button class="like-btn flex items-center space-x-1 sm:space-x-2 text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                        <span class="text-base sm:text-lg">❤️</span>
+                        <span class="like-count">${msg.likes}</span>
+                    </button>
+                    <button class="reply-btn text-gray-400 hover:text-blue-400 transition-colors text-sm sm:text-base">
+                        💭 Reply
+                    </button>
+                </div>
+            `;
+
+            if (prepend) {
+                messagesContainer.insertBefore(messageElement, messagesContainer.firstChild);
+            } else {
+                messagesContainer.appendChild(messageElement);
+            }
+            
+            addEventListenersToMessage(messageElement);
+        }
+
+        function addEventListenersToMessage(messageElement) {
+            const likeBtn = messageElement.querySelector('.like-btn');
+            const likeCount = messageElement.querySelector('.like-count');
+            
+            likeBtn.addEventListener('click', function() {
+                const currentLikes = parseInt(likeCount.textContent);
+                likeCount.textContent = currentLikes + 1;
+                likeBtn.classList.add('pulse-animation');
+                setTimeout(() => likeBtn.classList.remove('pulse-animation'), 1000);
+            });
+
+            addReplyFunctionality(messageElement);
+        }
+
+        function addEventListenersToMessages() {
+            document.querySelectorAll('.like-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const likeCount = this.querySelector('.like-count');
+                    const currentLikes = parseInt(likeCount.textContent);
+                    likeCount.textContent = currentLikes + 1;
+                    this.classList.add('pulse-animation');
+                    setTimeout(() => this.classList.remove('pulse-animation'), 1000);
+                });
+            });
+
+            document.querySelectorAll('.message-card').forEach(messageElement => {
+                addReplyFunctionality(messageElement);
+            });
+        }
+
+        // Generate random avatar letter
+        function getRandomLetter() {
+            return String.fromCharCode(65 + Math.floor(Math.random() * 26));
+        }
+
+        // Generate random color
+        function getRandomColor() {
+            return avatarColors[Math.floor(Math.random() * avatarColors.length)];
+        }
+
+        // Extract mentions from text
+        function extractMentions(text) {
+            const mentionRegex = /@(\w+)/g;
+            const mentions = [];
+            let match;
+            
+            while ((match = mentionRegex.exec(text)) !== null) {
+                mentions.push(match[1].toLowerCase());
+            }
+            
+            return mentions.length > 0 ? mentions : null;
+        }
+
+        // Character counter
+        messageInput.addEventListener('input', function() {
+            const count = this.value.length;
+            charCount.textContent = `${count}/500 characters`;
+            
+            if (count > 450) {
+                charCount.classList.add('text-red-400');
+            } else {
+                charCount.classList.remove('text-red-400');
+            }
+        });
+
+        // Post new message
+        postBtn.addEventListener('click', function() {
+            const messageText = messageInput.value.trim();
+            
+            if (messageText === '') {
+                alert('Please write a message before posting!');
+                return;
+            }
+
+            const newMessage = {
+                id: Date.now(),
+                text: messageText,
+                mentions: extractMentions(messageText),
+                avatarLetter: getRandomLetter(),
+                avatarColor: getRandomColor(),
+                timeAgo: 'Just now',
+                likes: 0,
+                timestamp: new Date().toISOString()
+            };
+
+            messages.push(newMessage);
+            localStorage.setItem('anonymousMessages', JSON.stringify(messages));
+
+            // Clear input
+            messageInput.value = '';
+            charCount.textContent = '0/500 characters';
+
+            // Update displays
+            updatePersonalCount();
+            updateFeedView();
+
+            // Success feedback
+            postBtn.textContent = 'Posted! ✨';
+            postBtn.classList.add('bg-green-500');
+            setTimeout(() => {
+                postBtn.textContent = 'Post Message 🚀';
+                postBtn.classList.remove('bg-green-500');
+            }, 2000);
+        });
+
+        // Add reply functionality
+        function addReplyFunctionality(messageElement) {
+            const replyBtn = messageElement.querySelector('.reply-btn');
+            
+            replyBtn.addEventListener('click', function() {
+                if (messageElement.querySelector('.reply-box')) {
+                    return;
+                }
+
+                const replyBox = document.createElement('div');
+                replyBox.className = 'reply-box mt-3 sm:mt-4 p-3 sm:p-4 bg-gray-800 rounded-lg border border-gray-600';
+                replyBox.innerHTML = `
+                    <textarea 
+                        class="reply-input w-full h-16 sm:h-20 p-2 sm:p-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-xs sm:text-sm"
+                        placeholder="Write your anonymous reply..."
+                        maxlength="300"
+                    ></textarea>
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mt-2 sm:mt-3 gap-2 sm:gap-0">
+                        <span class="reply-char-count text-gray-400 text-xs">0/300 characters</span>
+                        <div class="flex space-x-2 w-full sm:w-auto">
+                            <button class="cancel-reply text-gray-400 hover:text-red-400 text-xs sm:text-sm transition-colors">Cancel</button>
+                            <button class="post-reply bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm px-3 sm:px-4 py-1 sm:py-2 rounded-lg transition-colors flex-1 sm:flex-none">Post Reply</button>
+                        </div>
+                    </div>
+                `;
+
+                messageElement.appendChild(replyBox);
+
+                const textarea = replyBox.querySelector('.reply-input');
+                textarea.focus();
+
+                const charCounter = replyBox.querySelector('.reply-char-count');
+                textarea.addEventListener('input', function() {
+                    const count = this.value.length;
+                    charCounter.textContent = `${count}/300 characters`;
+                });
+
+                replyBox.querySelector('.cancel-reply').addEventListener('click', function() {
+                    replyBox.remove();
+                });
+
+                replyBox.querySelector('.post-reply').addEventListener('click', function() {
+                    const replyText = textarea.value.trim();
+                    
+                    if (replyText === '') {
+                        alert('Please write a reply before posting!');
+                        return;
+                    }
+
+                    const replyElement = document.createElement('div');
+                    replyElement.className = 'reply-message mt-2 sm:mt-3 ml-4 sm:ml-8 p-2 sm:p-3 bg-gray-800 rounded-lg border-l-4 border-blue-500';
+                    
+                    const avatarLetter = getRandomLetter();
+                    const avatarColor = getRandomColor();
+                    
+                    replyElement.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-5 h-5 sm:w-6 sm:h-6 ${avatarColor} rounded-full flex items-center justify-center text-white font-bold text-xs">
+                                    ${avatarLetter}
+                                </div>
+                                <span class="text-gray-400 text-xs">Anonymous Reply</span>
+                            </div>
+                            <span class="text-gray-500 text-xs">Just now</span>
+                        </div>
+                        <p class="text-white text-xs sm:text-sm leading-relaxed">
+                            ${replyText}
+                        </p>
+                        <div class="flex items-center space-x-2 sm:space-x-3 mt-2">
+                            <button class="like-btn flex items-center space-x-1 text-gray-400 hover:text-blue-400 transition-colors text-xs">
+                                <span>❤️</span>
+                                <span class="like-count">0</span>
+                            </button>
+                        </div>
+                    `;
+
+                    messageElement.insertBefore(replyElement, replyBox.nextSibling);
+
+                    const likeBtn = replyElement.querySelector('.like-btn');
+                    const likeCount = replyElement.querySelector('.like-count');
+                    
+                    likeBtn.addEventListener('click', function() {
+                        const currentLikes = parseInt(likeCount.textContent);
+                        likeCount.textContent = currentLikes + 1;
+                        likeBtn.classList.add('pulse-animation');
+                        setTimeout(() => likeBtn.classList.remove('pulse-animation'), 1000);
+                    });
+
+                    replyBox.remove();
+                    this.textContent = 'Posted! ✨';
+                    this.classList.add('bg-green-500');
+                });
+            });
+        }
+
+        // Initialize
+        addEventListenersToMessages();
+
+        // Enter key to post
+        messageInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                postBtn.click();
+            }
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97986f4a053079b9',t:'MTc1NjkzNTkzMi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
